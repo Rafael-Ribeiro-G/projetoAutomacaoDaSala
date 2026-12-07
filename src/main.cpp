@@ -4,9 +4,11 @@
 #include <time.h>
 #include <LiquidCrystal_I2C.h>
 #include <EpsonIR.h>
+#include <HTTPClient.h>
 
 void iniciarConexao();
 time_t tempoAgora_posix();
+void verificarBotaoBoot();
 void verificarBotao();
 void enviarTelemetria();
 
@@ -18,6 +20,10 @@ void aoDesconectarMQTT();
 void aoReceberMensagem(const char* topico, const String& mensagem);
 void confirmarRecebimentoMensagem(const char* id, bool ok, const String& texto);
 
+void comandosProjetor(const char*);
+String pedirParaApi(String);
+String retornarJson(String);
+
 
 
 
@@ -27,11 +33,13 @@ void confirmarRecebimentoMensagem(const char* id, bool ok, const String& texto);
 const uint8_t QNT_FALHAS_ABRIR_PORTAL = 3; //tentativas de conexao para abrir o portal autimaticamente
 const uint8_t TEMPO_Portal_SEG = 120;
 
+const String enderecoAPI = "";
+
 // ---------AWS IOT CORE------------
 #define BROKER "a6pav3ztqx9y6-ats.iot.us-east-1.amazonaws.com"
 #define PORTA_BROKER 8883
 #define CLIENT_ID "esp32-DK"
-#define BASE_TOPICO "senai134/donkeyKong/projetores"
+#define BASE_TOPICO "senai134/donkeyKong/projetor"
 #define CERT_CA "/certs/AmazonRootCA1.pem"
 #define CERT_DISPOSITIVO "/certs/certificate.pem.crt"
 #define CERT_CHAVE "/certs/private.pem.key"
@@ -61,28 +69,36 @@ ConfigTopicos topicos = {TOPICO_PUB,2, TOPICO_SUB,1};
 //---------------- PROJETOR ----------------------
 #define IR_TX_PIN 4
 //* Construtor do projetor
-EpsonIR projector(IR_TX_PIN);
+EpsonIR projetor(IR_TX_PIN);
 
 //-------------- LCD -----------------
 LiquidCrystal_I2C lcd(0x27,20,4);
 
 // ----------HARDWARE---------
 const int PINO_BOOT = 0;
+const int PINO_BUTTON = 5;
+const int PINO_LED_ON = 7;
+const int PINO_LED_OFF = 6;
 const uint8_t TEMPO_BOTAO_ABRIR_PORTAL_MS = 3000;  //quando o botao for apertado por 3s abre o portal
 
 void inicioConexao();
 
 void setup() {
   Serial.begin(115200);
+  projetor.begin();
   lcd.init();
   lcd.backlight();
   pinMode(PINO_BOOT, INPUT_PULLUP);
+  pinMode(PINO_BUTTON, INPUT_PULLUP);
+  pinMode(PINO_LED_OFF, OUTPUT);
+  pinMode(PINO_LED_ON, OUTPUT);
   inicioConexao();
 }
 
 void loop() {
   conectividade.update();
   verificarBotao();
+  verificarBotaoBoot();
   static uint32_t ultimoEnvio_ms = 0;
   if(millis() - ultimoEnvio_ms > INTERVALO_ENVIO_MS){
     ultimoEnvio_ms = millis();
@@ -163,7 +179,84 @@ time_t tempoAgora_posix(){
 
 }
 
-void verificarBotao(){
+void comandosProjetor(const char* comando){
+  if(comando == "POWER"){
+    
+    projetor.send(EPSON_CMD_POWER);
+
+    if(digitalRead(PINO_LED_ON)){
+      digitalWrite(PINO_LED_ON ,LOW);
+    }
+    else{
+      digitalWrite(PINO_LED_ON,HIGH);
+    }
+  }
+  else if(comando == "FREEZE"){
+    projetor.send(EPSON_CMD_FREEZE);
+  }
+  else if(comando == "SILENCE_AUDIO"){
+    projetor.send(EPSON_CMD_MUTE);
+  }
+  else if(comando == "VOLUME_UP"){
+    projetor.send(EPSON_CMD_VOL_UP);
+  }
+  else if(comando == "VOLUME_DOWN"){
+    projetor.send(EPSON_CMD_VOL_DOWN);
+  }
+  else if(comando == "CONTROL_ESC"){
+    projetor.send(EPSON_CMD_ESC);
+  }
+  else if(comando == "CONTROL_ENTER"){
+    projetor.send(EPSON_CMD_ENTER);
+  }
+  else if(comando == "CONTROL_UP"){
+    projetor.send(EPSON_CMD_UP);
+  }
+  else if(comando == "CONTROL_DOWN"){
+    projetor.send(EPSON_CMD_DOWN);
+  }
+  else if(comando == "CONTROL_RIGHT"){
+    projetor.send(EPSON_CMD_RIGHT);
+  }
+  else if(comando == "CONTROL_LEFT"){
+    projetor.send(EPSON_CMD_LEFT);
+  }
+  else if(comando == "HOME"){
+    projetor.send(EPSON_CMD_HOME);
+  }
+  else if(comando == "MENU"){
+    projetor.send(EPSON_CMD_MENU);
+  }
+   else if(comando == "ZOOM_IN"){
+    projetor.send(EPSON_CMD_ZOOM_IN);
+  }
+  else if(comando == "ZOOM_OUT"){
+    projetor.send(EPSON_CMD_ZOOM_OUT);
+  }
+  else if(comando == "HDMI"){
+    projetor.send(EPSON_CMD_HDMI);
+  }
+  else if(comando == "COMPUTER"){
+    projetor.send(EPSON_CMD_COMPUTER);
+  }
+   else if(comando == "USB"){
+    projetor.send(EPSON_CMD_USB);
+  }
+  else if(comando == "LAN"){
+    projetor.send(EPSON_CMD_LAN);
+  }
+  else if(comando == "SEARCH"){
+    projetor.send(EPSON_CMD_SOURCE_SEARCH);
+  }
+  else if(comando == "COLOR_MODE"){
+    projetor.send(EPSON_CMD_COLOR_MODE);
+  }
+   else if(comando == "DEFAULT"){
+    projetor.send(EPSON_CMD_DEFAULT);
+  }
+}
+
+void verificarBotaoBoot(){
  static uint32_t tempoInicioAperto_ms = 0;
  bool estadoBotaoBoot = digitalRead(PINO_BOOT);
  if(estadoBotaoBoot == HIGH){
@@ -187,3 +280,48 @@ void verificarBotao(){
  conectividade.iniciarPortalConfiguracao(NOME_PORTAL,SENHA_PORTAL,TEMPO_Portal_SEG);
 
 }
+
+void verificarBotao(){
+ static uint32_t tempoInicioAperto_ms = 0;
+ bool estadoBotao = digitalRead(PINO_BUTTON);
+ if(estadoBotao == HIGH){
+  tempoInicioAperto_ms = 0;
+  return;
+ }
+
+ if(tempoInicioAperto_ms == 0){
+  tempoInicioAperto_ms = millis();
+ }
+
+ uint32_t duracaoAperto = millis() - tempoInicioAperto_ms;
+
+ if(duracaoAperto > 1){
+  comandosProjetor("POWER");
+ }
+ 
+
+}
+
+String pedirParaApi(String codigo){
+    HTTPClient http;
+    http.begin(enderecoAPI + codigo);
+
+    int codigoHTTP = http.GET(); //* Retorna o codigo HTTP ex.:200 -> OK ou 404 -> Not found
+
+    String resposta;
+
+    if(codigoHTTP == 200){
+        resposta = http.getString();//* Retorna o conteudo HTML da pagina
+    }
+    else {
+        Serial.printf("Deu erro. Codigo: %d\n\r",codigoHTTP );
+    }
+    http.end();
+    return resposta;
+}
+
+String retornarJson(){
+
+}
+
+
