@@ -2,6 +2,8 @@
 #include <ConectividadeESP32.h>
 #include <ArduinoJson.h>
 #include <time.h>
+#include <LiquidCrystal_I2C.h>
+#include <EpsonIR.h>
 
 void iniciarConexao();
 time_t tempoAgora_posix();
@@ -56,6 +58,14 @@ const char* TOPICO_SUB[] = {
 //* Informa a biblioteca sobre onde estao os topicos e suas quantidades
 ConfigTopicos topicos = {TOPICO_PUB,2, TOPICO_SUB,1};
 
+//---------------- PROJETOR ----------------------
+#define IR_TX_PIN 4
+//* Construtor do projetor
+EpsonIR projector(IR_TX_PIN);
+
+//-------------- LCD -----------------
+LiquidCrystal_I2C lcd(0x27,20,4);
+
 // ----------HARDWARE---------
 const int PINO_BOOT = 0;
 const uint8_t TEMPO_BOTAO_ABRIR_PORTAL_MS = 3000;  //quando o botao for apertado por 3s abre o portal
@@ -64,6 +74,8 @@ void inicioConexao();
 
 void setup() {
   Serial.begin(115200);
+  lcd.init();
+  lcd.backlight();
   pinMode(PINO_BOOT, INPUT_PULLUP);
   inicioConexao();
 }
