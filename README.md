@@ -2,7 +2,7 @@
 
 Projeto que visa automatizar os projetores da sala do Senai. O objetivo é fazer com que os projetores liguem e desliguem sozinho automaticamente conforme horário e sensor de presença preso no teto da sala.
 
-```
+```yml
 Autores:
   Diogo Aguera Steinle de Souza;
   Eduardo dos Santos Babetto;
@@ -22,3 +22,25 @@ Autores:
 - **Salvamento de informações:** **AWS DynamoDB**.
 - **Comunicação:** **ESP32** + **MQTT** + **AWS**.
 
+## PlatformIO
+
+```yml
+[env:esp32-s3-devkitc1-n16r8]
+  
+  platform = espressif32
+  board = esp32-s3-devkitc1-n16r8
+  framework = arduino
+  board_build.filesystem = littlefs
+
+  monitor_speed = 115200    ; Define a velocidade da Serial
+
+  lib_deps = professorthiago/EpsonIR @ ^1.0.0
+            professorthiago/ConectividadeESP32 @ ^4.0.0
+            professorthiago/Botao @ ^1.3.0
+            bblanchon/ArduinoJson@7.4.3
+            marcoschwartz/LiquidCrystal_I2C @ ^1.1.4
+            crankyoldgit/IRremoteESP8266 @ ^2.9.0
+```
+
+
+## AWS
