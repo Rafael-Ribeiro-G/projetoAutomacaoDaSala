@@ -7,7 +7,7 @@
 #include <HTTPClient.h>
 #include <Botao.h>
 
-void iniciarConexao();
+void inicioConexao();
 time_t tempoAgora_posix();
 void verificarBotaoBoot();
 void verificarBotao();
@@ -87,15 +87,12 @@ const int PINO_LED_VERMELHO = 6;
 const int PINO_LED_VERDE = 7;
 const uint8_t TEMPO_BOTAO_ABRIR_PORTAL_MS = 3000;  //quando o botao for apertado por 3s abre o portal
 
-void inicioConexao();
-
 void setup() {
   Serial.begin(115200);
   projetor.begin();
   PINO_BUTTON.iniciar();
   lcd.init();
   lcd.backlight();
-  pinMode(PINO_BOOT, INPUT_PULLUP);
   pinMode(PINO_LED_VERMELHO, OUTPUT);
   pinMode(PINO_LED_VERDE, OUTPUT);
   inicioConexao();
@@ -105,7 +102,7 @@ void setup() {
 void loop() {
   conectividade.update();
   PINO_BUTTON.atualizar();
-  verificarBotao();
+  if(PINO_BUTTON.pressionou()) verificarBotao();
   verificarBotaoBoot();
   static uint32_t ultimoEnvio_ms = 0;
   if(millis() - ultimoEnvio_ms > INTERVALO_ENVIO_MS){
@@ -117,12 +114,7 @@ void loop() {
 
 void inicioConexao() {
 
-  while(!WiFi.isConnected() && !MQTT_CONNECTED){
-    digitalWrite(PINO_LED_VERDE,HIGH);
-    delay(500);
-    digitalWrite(PINO_LED_VERDE,LOW);
-  }
-
+  
   conectividade.definirPortalAutomatico(true,NOME_PORTAL,SENHA_PORTAL,QNT_FALHAS_ABRIR_PORTAL);
   // Registra a funcao qe a biblioteca chama quando algum clica em "Salvar e conectar" na pagina do portal
   conectividade.registrarCallbackPortalSalvo(aoSalvarPortal);
@@ -134,13 +126,27 @@ void inicioConexao() {
   conectividade.registrarCallbackMQTTConectado(aoConectarMQTT);
   // Registra a funcao chamada quando o MQTT eh desconectado
   conectividade.registrarCallbackMQTTDesconectado(aoDesconectarMQTT);
-
+  
   conectividade.configurarStatus(BASE_TOPICO "/status");
-
+  
+  
   ConfigAWS configuracaoAWS = {BROKER,PORTA_BROKER,CLIENT_ID,CERT_CA,CERT_DISPOSITIVO,CERT_CHAVE};
   conectividade.beginAWS(WIFI_SALVO,configuracaoAWS, topicos);
-
+  
   conectividade.registrarCallbackMensagem(aoReceberMensagem);
+
+  uint32_t ultimoPisca = 0;
+  while(!WiFi.isConnected()){
+    conectividade.update();       // Essencial para o portal e reconexão funcionarem
+    verificarBotaoBoot();         // Permite abrir o portal pelo botão mesmo antes de conectar
+    
+    if(millis() - ultimoPisca >= 500){
+      ultimoPisca = millis();
+      digitalWrite(PINO_LED_VERDE, !digitalRead(PINO_LED_VERDE));
+    }
+    delay(10); // Evita reiniciar o ESP32 por Watchdog Timer
+  }
+  digitalWrite(PINO_LED_VERDE, LOW);
 }
 
 void aoSalvarPortal(const String& ssid){
@@ -170,6 +176,7 @@ void aoDesconectarMQTT(){
 void enviarTelemetria(){
   static uint16_t sequencia = 0;
   JsonDocument doc;
+  doc["esp_automatizado"] = "esp-conectado";
   doc["dispositivo"] = CLIENT_ID;
   doc["seq"] = sequencia++;
   doc["temperatura"] = 35.4;
@@ -333,41 +340,48 @@ void verificarBotao(){
 //  uint32_t duracaoAperto = millis() - tempoInicioAperto_ms;
 //  if(duracaoAperto > 1){
 //   comandosProjetor("POWER");
-//  }
+//  }   
+    static bool flagLigado = false;
+    static bool flagDesligando = false;
+    
+    if(flagLigado == false)
+    {
+      comandosProjetor("POWER");
+      flagLigado = true;
+      lcd.clear();
+      lcd.setCursor(0,0);
+      lcd.print("Estado do projetor:");
+      lcd.setCursor(0,1);
+      lcd.print("Ligado Aguardando");
+      lcd.setCursor(0,2);
+      lcd.print("Comando");
+      Serial.println(flagLigado);
+      Serial.println(flagDesligando);
+      Serial.println("BOTAO PRESSIONADO TESTE");
 
-  static bool flagLigado = false;
-  static bool flagDesligando = false;
-
-  if(PINO_BUTTON.pressionou() && flagLigado == false)
-  {
-    comandosProjetor("POWER");
-    flagLigado = true;
-    lcd.clear();
-    lcd.setCursor(0,0);
-    lcd.print("Estado do projetor:");
-    lcd.setCursor(1,0);
-    lcd.print("Ligado Aguardando");
-    lcd.setCursor(2,0);
-    lcd.print("Comando");
-  }
-  if(PINO_BUTTON.pressionou() && flagLigado == true)
+  }else
+  if(flagLigado == true)
   {
     comandosProjetor("POWER");
     flagDesligando = true;
     lcd.clear();
     lcd.setCursor(0,0);
     lcd.print("Deseja desligar o");
-    lcd.setCursor(1,0);
+    lcd.setCursor(0,1);
     lcd.print("Projetor?");
-    lcd.setCursor(2,0);
+    lcd.setCursor(0,2);
     lcd.print("Confirme novamente");
-  }
-  if(PINO_BUTTON.pressionou() && flagLigado == true && flagDesligando == true)
+    Serial.println("Botao FOI APERTADO2");
+
+  }else
+  if(flagLigado == true && flagDesligando == true)
   {
     comandosProjetor("POWER");
     flagDesligando = false;
     flagLigado = false;
     telaInicialDisplay();
+    Serial.println("Botao FOI APERTADO3");
+
   }
 
 }
@@ -395,9 +409,9 @@ void telaInicialDisplay()
   lcd.clear();
   lcd.setCursor(0,0);
   lcd.print("Estado do projetor:");
-  lcd.setCursor(1,0);
+  lcd.setCursor(0,1);
   lcd.print("Desligado Aguardando");
-  lcd.setCursor(2,0);
+  lcd.setCursor(0,2);
   lcd.print("Comando");
 }
 
