@@ -5,6 +5,7 @@
 #include <LiquidCrystal_I2C.h>
 #include <EpsonIR.h>
 #include <HTTPClient.h>
+#include <Botao.h>
 
 void iniciarConexao();
 time_t tempoAgora_posix();
@@ -24,6 +25,9 @@ void comandosProjetor(const char*);
 String pedirParaApi(String);
 String retornarJson(String);
 
+void telaInicialDisplay();
+
+
 
 
 
@@ -36,7 +40,7 @@ const uint8_t TEMPO_Portal_SEG = 120;
 const String enderecoAPI = "";
 
 // ---------AWS IOT CORE------------
-#define BROKER "a6pav3ztqx9y6-ats.iot.us-east-1.amazonaws.com"
+#define BROKER "a108gd2p77i451-ats.iot.us-east-1.amazonaws.com"
 #define PORTA_BROKER 8883
 #define CLIENT_ID "esp32-DK"
 #define BASE_TOPICO "senai134/donkeyKong/projetor"
@@ -71,12 +75,14 @@ ConfigTopicos topicos = {TOPICO_PUB,2, TOPICO_SUB,1};
 //* Construtor do projetor
 EpsonIR projetor(IR_TX_PIN);
 
+//------------- BOTAO ----------------
+Botao PINO_BUTTON(5);
+
 //-------------- LCD -----------------
 LiquidCrystal_I2C lcd(0x27,20,4);
 
 // ----------HARDWARE---------
 const int PINO_BOOT = 0;
-const int PINO_BUTTON = 5;
 const int PINO_LED_ON = 7;
 const int PINO_LED_OFF = 6;
 const uint8_t TEMPO_BOTAO_ABRIR_PORTAL_MS = 3000;  //quando o botao for apertado por 3s abre o portal
@@ -86,17 +92,19 @@ void inicioConexao();
 void setup() {
   Serial.begin(115200);
   projetor.begin();
+  PINO_BUTTON.iniciar();
   lcd.init();
   lcd.backlight();
   pinMode(PINO_BOOT, INPUT_PULLUP);
-  pinMode(PINO_BUTTON, INPUT_PULLUP);
   pinMode(PINO_LED_OFF, OUTPUT);
   pinMode(PINO_LED_ON, OUTPUT);
   inicioConexao();
+  telaInicialDisplay();
 }
 
 void loop() {
   conectividade.update();
+  PINO_BUTTON.atualizar();
   verificarBotao();
   verificarBotaoBoot();
   static uint32_t ultimoEnvio_ms = 0;
@@ -282,22 +290,57 @@ void verificarBotaoBoot(){
 }
 
 void verificarBotao(){
- static uint32_t tempoInicioAperto_ms = 0;
- bool estadoBotao = digitalRead(PINO_BUTTON);
- if(estadoBotao == HIGH){
-  tempoInicioAperto_ms = 0;
-  return;
- }
+//  static uint32_t tempoInicioAperto_ms = 0;
+//  bool estadoBotao = digitalRead(PINO_BUTTON);
+//  if(estadoBotao == HIGH){
+//   tempoInicioAperto_ms = 0;
+//   return;
+//  }
 
- if(tempoInicioAperto_ms == 0){
-  tempoInicioAperto_ms = millis();
- }
+//  if(tempoInicioAperto_ms == 0){
+//   tempoInicioAperto_ms = millis();
+//  }
 
- uint32_t duracaoAperto = millis() - tempoInicioAperto_ms;
+//  uint32_t duracaoAperto = millis() - tempoInicioAperto_ms;
 
- if(duracaoAperto > 1){
-  comandosProjetor("POWER");
- }
+//  if(duracaoAperto > 1){
+//   comandosProjetor("POWER");
+//  }
+
+  static bool flagLigado = false;
+  static bool flagDesligando = false;
+
+  if(PINO_BUTTON.pressionou() && flagLigado == false)
+  {
+    comandosProjetor("POWER");
+    flagLigado = true;
+    lcd.clear();
+    lcd.setCursor(0,0);
+    lcd.print("Estado do projetor:");
+    lcd.setCursor(1,0);
+    lcd.print("Ligado Aguardando");
+    lcd.setCursor(2,0);
+    lcd.print("Comando");
+  }
+  if(PINO_BUTTON.pressionou() && flagLigado == true)
+  {
+    comandosProjetor("POWER");
+    flagDesligando = true;
+    lcd.clear();
+    lcd.setCursor(0,0);
+    lcd.print("Deseja desligar o");
+    lcd.setCursor(1,0);
+    lcd.print("Projetor?");
+    lcd.setCursor(2,0);
+    lcd.print("Confirme novamente");
+  }
+  if(PINO_BUTTON.pressionou() && flagLigado == true && flagDesligando == true)
+  {
+    comandosProjetor("POWER");
+    flagDesligando = false;
+    flagLigado = false;
+    telaInicialDisplay();
+  }
  
 
 }
@@ -322,6 +365,17 @@ String pedirParaApi(String codigo){
 
 String retornarJson(){
 
+}
+
+void telaInicialDisplay()
+{
+  lcd.clear();
+  lcd.setCursor(0,0);
+  lcd.print("Estado do projetor:");
+  lcd.setCursor(1,0);
+  lcd.print("Desligado Aguardando");
+  lcd.setCursor(2,0);
+  lcd.print("Comando");
 }
 
 
