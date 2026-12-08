@@ -6,6 +6,7 @@
 #include <EpsonIR.h>
 #include <HTTPClient.h>
 #include <Botao.h>
+#include <PubSubClient.h>
 
 void inicioConexao();
 time_t tempoAgora_posix();
@@ -27,7 +28,7 @@ String retornarJson(String);
 
 void telaInicialDisplay();
 
-
+void manterConexaoEC2();
 
 // --------Portal---------
 #define NOME_PORTAL "Portal_DK"       // Nome da rede para configurar o WiFi
@@ -87,6 +88,13 @@ const int PINO_LED_VERMELHO = 6;
 const int PINO_LED_VERDE = 7;
 const uint8_t TEMPO_BOTAO_ABRIR_PORTAL_MS = 3000;  //quando o botao for apertado por 3s abre o portal
 
+// ----------EC2--------------
+const char* ec2_ip = "IP_DA_EC2";
+const int ec2_porta = 1883;
+
+WiFiClient wifiEC2;
+PubSubClient clientEC2(wifiEC2);
+
 void setup() {
   Serial.begin(115200);
   projetor.begin();
@@ -96,11 +104,13 @@ void setup() {
   pinMode(PINO_LED_VERMELHO, OUTPUT);
   pinMode(PINO_LED_VERDE, OUTPUT);
   inicioConexao();
+  clientEC2.setServer(ec2_ip, ec2_porta);
   telaInicialDisplay();
 }
 
 void loop() {
   conectividade.update();
+  manterConexaoEC2();
   PINO_BUTTON.atualizar();
   if(PINO_BUTTON.pressionou()) verificarBotao();
   verificarBotaoBoot();
@@ -173,6 +183,24 @@ void aoDesconectarMQTT(){
   Serial.println("Broker desconectado - as mensagens vao ser salvas em fila");
 }
 
+void manterConexaoEC2(){
+  if(!WiFi.isConnected()) return;
+
+  if(!clientEC2.connected()){
+    static uint32_t ultimaTentativaEC2 = 0;
+    if(millis() - ultimaTentativaEC2 >= 5000) { //Tenta a cada 5s
+	ultimaTentativaEC2 = millis();
+	String idEC2 = String (CLIENT_ID) + "-websocket";
+	if(clientEC2.connect(idEC2.c_str())) {
+	  Serial.println("Conectado Mosquitto + EC2");
+	  clientEC2.publish(BASE_TOPICO "/status", "online");
+	}
+    }
+  } else {
+     clientEC2.loop();
+  }
+}
+
 void enviarTelemetria(){
   static uint16_t sequencia = 0;
   JsonDocument doc;
@@ -187,6 +215,11 @@ void enviarTelemetria(){
   serializeJson(doc,json);
 
   bool enviou = conectividade.publicar(0,json); //* publica no topico do indice 0
+
+  if(clientEC2.connected()){
+    clientEC2.publish(TOPICO_PUB[0], json.c_str());
+  }
+
   Serial.printf("Telemetria %s: %s\n",enviou ? "Enviado" : "Na fila", json.c_str());
 }
 
@@ -414,4 +447,3 @@ void telaInicialDisplay()
   lcd.setCursor(0,2);
   lcd.print("Comando");
 }
-
