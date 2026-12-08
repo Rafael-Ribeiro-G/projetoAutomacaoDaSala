@@ -52,21 +52,10 @@ Autores:
 ```yml
   conectividade.definirPortalAutomatico(true,NOME_PORTAL,SENHA_PORTAL,QNT_FALHAS_ABRIR_PORTAL);
 
-  conectividade.registrarCallbackPortalSalvo(aoSalvarPortal);
-
-  conectividade.registrarCallbackWiFiConectado(aoConectarWiFi);
-
-  conectividade.registrarCallbackWiFiDesconectado(aoDesconectarWiFi);
-
-  conectividade.registrarCallbackMQTTConectado(aoConectarMQTT);
-
-  conectividade.registrarCallbackMQTTDesconectado(aoDesconectarMQTT);
-
   conectividade.configurarStatus(BASE_TOPICO "/status");
 
   ConfigAWS configuracaoAWS = {BROKER,PORTA_BROKER,CLIENT_ID,CERT_CA,CERT_DISPOSITIVO,CERT_CHAVE};
   conectividade.beginAWS(WIFI_SALVO,configuracaoAWS, topicos);
 
-  conectividade.registrarCallbackMensagem(aoReceberMensagem);
   ```
   A biblioteca copia todos os textos das structs, então você pode passar String.c_str() ou variáveis locais. Só os arrays de tópicos precisam ser globais.
