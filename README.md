@@ -45,9 +45,9 @@ Autores:
 
 ## AWS
 
-## Inicio Rapido
+## Início Rápido
 
-## Modo de Conexao
+## Modo de Conexão
 
 ```yml
   conectividade.definirPortalAutomatico(true,NOME_PORTAL,SENHA_PORTAL,QNT_FALHAS_ABRIR_PORTAL);
