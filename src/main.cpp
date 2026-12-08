@@ -5,6 +5,7 @@
 #include <LiquidCrystal_I2C.h>
 #include <EpsonIR.h>
 #include <HTTPClient.h>
+#include <Botao.h>
 
 void iniciarConexao();
 time_t tempoAgora_posix();
@@ -25,8 +26,6 @@ String pedirParaApi(String);
 String retornarJson(String);
 
 
-
-
 // --------Portal---------
 #define NOME_PORTAL "Portal_DK"       // Nome da rede para configurar o WiFi
 #define SENHA_PORTAL nullptr               // Ponteiro vazio -> sem senha
@@ -36,7 +35,7 @@ const uint8_t TEMPO_Portal_SEG = 120;
 const String enderecoAPI = "";
 
 // ---------AWS IOT CORE------------
-#define BROKER "a6pav3ztqx9y6-ats.iot.us-east-1.amazonaws.com"
+#define BROKER "a108gd2p77i451-ats.iot.us-east-1.amazonaws.com"
 #define PORTA_BROKER 8883
 #define CLIENT_ID "esp32-DK"
 #define BASE_TOPICO "senai134/donkeyKong/projetor"
@@ -71,14 +70,16 @@ ConfigTopicos topicos = {TOPICO_PUB,2, TOPICO_SUB,1};
 //* Construtor do projetor
 EpsonIR projetor(IR_TX_PIN);
 
+const char* comando = "";
+
 //-------------- LCD -----------------
 LiquidCrystal_I2C lcd(0x27,20,4);
 
 // ----------HARDWARE---------
 const int PINO_BOOT = 0;
 const int PINO_BUTTON = 5;
-const int PINO_LED_ON = 7;
-const int PINO_LED_OFF = 6;
+const int PINO_LED_VERMELHO = 6;
+const int PINO_LED_VERDE = 7;
 const uint8_t TEMPO_BOTAO_ABRIR_PORTAL_MS = 3000;  //quando o botao for apertado por 3s abre o portal
 
 void inicioConexao();
@@ -90,8 +91,8 @@ void setup() {
   lcd.backlight();
   pinMode(PINO_BOOT, INPUT_PULLUP);
   pinMode(PINO_BUTTON, INPUT_PULLUP);
-  pinMode(PINO_LED_OFF, OUTPUT);
-  pinMode(PINO_LED_ON, OUTPUT);
+  pinMode(PINO_LED_VERMELHO, OUTPUT);
+  pinMode(PINO_LED_VERDE, OUTPUT);
   inicioConexao();
 }
 
@@ -108,6 +109,13 @@ void loop() {
 }
 
 void inicioConexao() {
+
+  while(!WiFi.isConnected() && !MQTT_CONNECTED){
+    digitalWrite(PINO_LED_VERDE,HIGH);
+    delay(500);
+    digitalWrite(PINO_LED_VERDE,LOW);
+  }
+
   conectividade.definirPortalAutomatico(true,NOME_PORTAL,SENHA_PORTAL,QNT_FALHAS_ABRIR_PORTAL);
   // Registra a funcao qe a biblioteca chama quando algum clica em "Salvar e conectar" na pagina do portal
   conectividade.registrarCallbackPortalSalvo(aoSalvarPortal);
@@ -133,6 +141,7 @@ void aoSalvarPortal(const String& ssid){
 }
 
 void aoConectarWiFi(){
+  
   Serial.printf("Conectado a %s - IP %s\n\r", conectividade.ssidAtual().c_str(), WiFi.localIP().toString().c_str());
 
   configTzTime(FUSO_HORARIO, SERVIDOR_NTP_1, SERVIDOR_NTP_2);
@@ -143,6 +152,7 @@ void aoDesconectarWiFi(){
 }
 
 void aoConectarMQTT(){
+  digitalWrite(PINO_LED_VERDE,HIGH);
   Serial.printf("Conectado ao broker %s:%d comp %s", BROKER, PORTA_BROKER, CLIENT_ID);
 }
 
@@ -168,6 +178,33 @@ void enviarTelemetria(){
 
 void aoReceberMensagem(const char* topico, const String& mensagem){
   Serial.printf("Recebido em %s: %s\n\r", topico,mensagem.c_str());
+
+  for(int i = 0 ; i > 2; i++){
+    digitalWrite(PINO_LED_VERMELHO,HIGH);
+    delay(500);
+    digitalWrite(PINO_LED_VERMELHO,LOW);
+  }
+
+  JsonDocument doc;
+  DeserializationError erroJson = deserializeJson(doc, mensagem );
+
+   switch(erroJson.code()){
+    case DeserializationError :: Ok: break;;
+    case DeserializationError::InvalidInput: Serial.println("Json mal formado"); return;
+    case DeserializationError :: EmptyInput : Serial.println("JSON vazio ou timeout"); return;
+    case DeserializationError::IncompleteInput: Serial.println("JSON incompleto"); return;
+    case DeserializationError :: NoMemory : Serial.println("Sem memoriat"); return;
+    case DeserializationError:: TooDeep : Serial.println("Alinhamento acima do limite definido pela funcao"); return;
+
+    default: Serial.println(erroJson.c_str()); break;
+ 
+  }
+
+  if(doc["command"].is<const char*>())
+  {
+     comando = doc["command"].as<const char*>();
+     Serial.printf("Comando: %s", comando);
+  }
 }
 
 time_t tempoAgora_posix(){
@@ -183,13 +220,6 @@ void comandosProjetor(const char* comando){
   if(comando == "POWER"){
     
     projetor.send(EPSON_CMD_POWER);
-
-    if(digitalRead(PINO_LED_ON)){
-      digitalWrite(PINO_LED_ON ,LOW);
-    }
-    else{
-      digitalWrite(PINO_LED_ON,HIGH);
-    }
   }
   else if(comando == "FREEZE"){
     projetor.send(EPSON_CMD_FREEZE);
@@ -296,7 +326,7 @@ void verificarBotao(){
  uint32_t duracaoAperto = millis() - tempoInicioAperto_ms;
 
  if(duracaoAperto > 1){
-  comandosProjetor("POWER");
+  comandosProjetor(comando);
  }
  
 
@@ -319,9 +349,4 @@ String pedirParaApi(String codigo){
     http.end();
     return resposta;
 }
-
-String retornarJson(){
-
-}
-
 
