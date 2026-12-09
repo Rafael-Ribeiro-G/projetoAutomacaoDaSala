@@ -122,7 +122,6 @@ projetoAutomacaoDaSala/
     └── main.cpp
 ```
 
-<<<<<<< HEAD
 > ⚠ Adicione `data/certs/` ao `.gitignore`.
 
 ---
@@ -140,7 +139,6 @@ ConfigAWS configuracaoAWS = {BROKER, PORTA_BROKER, CLIENT_ID, CERT_CA, CERT_DISP
 conectividade.beginAWS(WIFI_SALVO, configuracaoAWS, topicos);
 ```
 
-<<<<<<< HEAD
 A biblioteca copia todos os textos das structs, então você pode passar `String.c_str()` ou variáveis locais. Só os arrays de tópicos precisam ser globais.
 
 No `loop()`, chame sempre `conectividade.update()`.
@@ -158,7 +156,7 @@ No `loop()`, chame sempre `conectividade.update()`.
 | Abertura manual | Segurar o botão **BOOT** por 3 segundos |
 | Tempo sem uso (abertura manual) | 120 segundos |
 
-> ⚠ Por padrao o endereco e esse `http://192.168.4.1`.
+> ⚠ Por padrão o endereço é esse `http://192.168.4.1`.
 
 ---
 
@@ -312,7 +310,4 @@ Como professor, quero ligar e operar o projetor manualmente, para não ficar ref
 Como equipe de suporte, quero impedir alterações por pessoas não autorizadas, para evitar falhas e desligamentos indevidos.
 - Tentativas de alterar tempo, sensibilidade ou modo sem permissão são bloqueadas.
 - O estado original do sistema é mantido.
-=======
-  ```
-  A biblioteca copia todos os textos das structs, então você pode passar String.c_str() ou variáveis locais. Só os arrays de tópicos precisam ser globais.
->>>>>>> 728e7f9196d9b18985ada7b6a8b9bfa2189c3adb
+---
