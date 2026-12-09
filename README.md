@@ -341,14 +341,14 @@ Checklist do andamento do projeto. Para marcar uma tarefa como feita, troque `[ 
 
 ### 🔧 Correções no código atual
 
-- [ ] Acionar o projetor com o comando recebido por MQTT (chamar `comandosProjetor()` em `aoReceberMensagem`)
-- [ ] Comparar os comandos com `strcmp()` em vez de `==`
-- [ ] Corrigir o tempo do botão BOOT (trocar `uint8_t` por `uint16_t`)
-- [ ] Corrigir a sequência do botão: ligar, pedir confirmação e confirmar o desligamento
-- [ ] Corrigir o pisca do LED vermelho ao receber comando (`i > 2` por `i < 2`)
-- [ ] Liberar o controle manual mesmo sem WiFi (RNF1)
-- [ ] Publicar a confirmação do comando no tópico `resposta`
-- [ ] Trocar a temperatura simulada por uma leitura real, ou remover o campo
+- [🚧] Acionar o projetor com o comando recebido por MQTT (chamar `comandosProjetor()` em `aoReceberMensagem`)
+- [🚧 ] Comparar os comandos com `strcmp()` em vez de `==`
+- [🚧 ] Corrigir o tempo do botão BOOT (trocar `uint8_t` por `uint16_t`)
+- [🚧 ] Corrigir a sequência do botão: ligar, pedir confirmação e confirmar o desligamento
+- [🚧 ] Corrigir o pisca do LED vermelho ao receber comando (`i > 2` por `i < 2`)
+- [🚧 ] Liberar o controle manual mesmo sem WiFi (RNF1)
+- [🚧 ] Publicar a confirmação do comando no tópico `resposta`
+- [🚧 ] Trocar a temperatura simulada por uma leitura real, ou remover o campo
 
 ### 🚀 A fazer
 
