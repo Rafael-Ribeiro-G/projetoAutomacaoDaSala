@@ -57,7 +57,7 @@ A solução proposta é um sistema com **ESP32**, **sensor de presença** e **te
 
 ## Tecnologias utilizadas
 
-ESP32 · Sensor de movimento · Projetor · Botão · LED · Tela LCD · MQTT · AWS · API · Site HTML · Git · GitHub · Trello · Mirro · Windows · Linux
+ESP32 · Sensor de movimento · Projetor · Botão · LED · Tela LCD · MQTT · AWS · API · Site HTML · Git · GitHub · Trello · Miro · Windows · Linux
 
 ---
 
@@ -97,6 +97,7 @@ lib_deps =
     bblanchon/ArduinoJson @ 7.4.3
     marcoschwartz/LiquidCrystal_I2C @ ^1.1.4
     crankyoldgit/IRremoteESP8266 @ ^2.9.0
+    knolleary/PubSubClient @ ^2.8
 ```
 
 ---
@@ -115,8 +116,8 @@ projetoAutomacaoDaSala/
 ├── platformio.ini
 ├── data/
 │   └── certs/
-│       ├── AmazonRootCA1.pem
-│       ├── certificate.pem.crt
+│       ├── AmazonRootCA1.pem    ← NUNCA vai para o GitHub
+│       ├── certificate.pem.crt  ← NUNCA vai para o GitHub
 │       └── private.pem.key      ← NUNCA vai para o GitHub
 └── src/
     └── main.cpp
@@ -156,7 +157,7 @@ No `loop()`, chame sempre `conectividade.update()`.
 | Abertura manual | Segurar o botão **BOOT** por 3 segundos |
 | Tempo sem uso (abertura manual) | 120 segundos |
 
-> ⚠ Por padrão o endereço é esse `http://192.168.4.1`.
+> ⚠ No nosso caso o endereço é esse `http://192.168.4.1`.
 
 ---
 
