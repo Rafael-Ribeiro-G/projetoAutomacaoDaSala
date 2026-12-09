@@ -312,3 +312,72 @@ Como equipe de suporte, quero impedir alterações por pessoas não autorizadas,
 - Tentativas de alterar tempo, sensibilidade ou modo sem permissão são bloqueadas.
 - O estado original do sistema é mantido.
 ---
+
+## Próximos Passos
+
+Checklist do andamento do projeto. Para marcar uma tarefa como feita, troque `[ ]` por `[x]`.
+
+### ✅ Já feito
+
+**Documentação e planejamento**
+- [x] Documento de projeto (requisitos, regras de negócio e histórias de usuário)
+- [x] Protótipo no TinkerCad
+- [x] README do projeto
+
+**Conectividade**
+- [x] Conexão WiFi não bloqueante com reconexão automática
+- [x] Portal de configuração WiFi (`Portal_DK`), com abertura automática e pelo botão BOOT
+- [x] Conexão com o AWS IoT Core (MQTT 8883 com TLS e certificados no LittleFS)
+- [x] Status `online` / `offline` com Last Will
+- [x] Sincronização do relógio por NTP
+- [x] Envio de telemetria a cada 5 segundos
+- [x] Recebimento e leitura do JSON de comando no tópico `comando`
+
+**Hardware**
+- [x] Emissor infravermelho configurado, com os comandos do projetor Epson mapeados
+- [x] Botão físico lendo o toque e enviando `POWER`
+- [x] Display LCD com a tela inicial do estado do projetor
+- [x] LED verde indicando WiFi e MQTT
+
+### 🔧 Correções no código atual
+
+- [ ] Acionar o projetor com o comando recebido por MQTT (chamar `comandosProjetor()` em `aoReceberMensagem`)
+- [ ] Comparar os comandos com `strcmp()` em vez de `==`
+- [ ] Corrigir o tempo do botão BOOT (trocar `uint8_t` por `uint16_t`)
+- [ ] Corrigir a sequência do botão: ligar, pedir confirmação e confirmar o desligamento
+- [ ] Corrigir o pisca do LED vermelho ao receber comando (`i > 2` por `i < 2`)
+- [ ] Liberar o controle manual mesmo sem WiFi (RNF1)
+- [ ] Publicar a confirmação do comando no tópico `resposta`
+- [ ] Trocar a temperatura simulada por uma leitura real, ou remover o campo
+
+### 🚀 A fazer
+
+**Sensor de presença**
+- [ ] Escolher e instalar o sensor no teto da sala (RF2)
+- [ ] Filtrar ruídos e leituras falsas (RNF2)
+- [ ] Ignorar movimentação em corredores e áreas vizinhas (RNF4)
+
+**Desligamento automático**
+- [ ] Criar a contagem regressiva de 10 minutos sem presença (RF3 e RF4)
+- [ ] Cancelar a contagem quando houver presença (RF5)
+- [ ] Alertar visual ou sonoramente nos últimos 30 segundos (RF6)
+- [ ] Permitir reiniciar ou prorrogar a contagem manualmente (RF7)
+- [ ] Permitir ativar ou desativar o desligamento automático (RF8)
+- [ ] Mostrar a contagem regressiva no display LCD
+
+**API e nuvem**
+- [ ] Definir o endereço e o formato de resposta da API
+- [ ] Consultar a API no ESP32 e ler o JSON de horários
+- [ ] Não ligar o projetor em fins de semana e feriados
+- [ ] Criar a regra no AWS IoT Core para salvar eventos no DynamoDB
+- [ ] Guardar o histórico de ligar, desligar e presença
+
+**Segurança e estabilidade**
+- [ ] Colocar senha no portal WiFi e proteger as configurações (história de usuário 4)
+- [ ] Preservar as configurações após queda de energia (RNF5)
+- [ ] Garantir que os comandos sejam executados rapidamente (RNF3)
+
+**Entrega**
+- [ ] Testar o sistema completo na sala
+- [ ] Adicionar ao README as imagens do circuito, do LCD e do portal
+- [ ] Revisar o documento do projeto (RN4)
