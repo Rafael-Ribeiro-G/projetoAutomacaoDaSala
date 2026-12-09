@@ -65,6 +65,8 @@ ESP32 · Sensor de movimento · Projetor · Botão · LED · Tela LCD · MQTT ·
 
 Placa: **ESP32-S3 DevKitC-1 N16R8**
 
+![Circuito do projeto no TinkerCad](docs/hardwareProjeto.png)
+
 | Componente | Ligação |
 |------------|---------|
 | Emissor infravermelho | GPIO 4 |
@@ -76,7 +78,6 @@ Placa: **ESP32-S3 DevKitC-1 N16R8**
 
 **LED verde:** pisca enquanto o WiFi conecta e acende quando o MQTT conecta.
 
-(docs/hardwareProjeto.png)
 ---
 
 ## PlatformIO
