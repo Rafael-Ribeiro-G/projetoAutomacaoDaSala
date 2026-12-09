@@ -1,6 +1,6 @@
 # Projeto Automação da Sala
 
-Projeto que visa automatizar os projetores da sala do Senai. O objetivo é fazer com que os projetores liguem e desliguem sozinho automaticamente conforme horário e sensor de presença preso no teto da sala.
+Projeto que visa **automatizar os projetores das salas do SENAI**. O objetivo é fazer com que os projetores liguem e desliguem automaticamente, conforme o horário e um sensor de presença preso no teto da sala.
 
 ```yml
 Autores:
@@ -11,62 +11,301 @@ Autores:
   Rafael Ribeiro Gonçalves.
 ```
 
---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+---
 
-# Funcionalidades 
+## Sumário
 
-- **Sensor de Movimento:** Avalia presença do professor para ligar o projetor, além de confirma comparecimento de pessoas na sala par evitar o seu desligamento.
-- **Sensor de infravermelho:** Vai enviar o sinal para o projetor fazendo ele ligar ou desligar.
-- **API:** Configurar rotina no projetor (evitar que ele ligue em finais de semana e feriados e ligar e desligar nos horários corretos).
-- **Modos de Comunicação:** MQTT **1883** e **8883** e **AWS IoT Core**.
-- **Salvamento de informações:** **AWS DynamoDB**.
-- **Comunicação:** **ESP32** + **MQTT** + **AWS**.
+- [Objetivo](#objetivo)
+- [Funcionalidades](#funcionalidades)
+- [Hardware](#hardware)
+- [PlatformIO](#platformio)
+- [AWS](#aws)
+- [Modo de Conexão](#modo-de-conexão)
+- [Portal de Configuração WiFi](#portal-de-configuração-wifi)
+- [Comunicação MQTT](#comunicação-mqtt)
+- [API](#api)
+- [Regras de Negócio](#regras-de-negócio)
+- [Requisitos Funcionais](#requisitos-funcionais)
+- [Requisitos Não Funcionais](#requisitos-não-funcionais)
+- [Histórias de Usuário](#histórias-de-usuário)
+---
+
+## Objetivo
+
+Hoje o desligamento dos projetores depende de ação manual. Quando a sala é liberada mais cedo ou às pressas, o equipamento fica ligado sem uso, o que **aumenta o consumo de energia**, **acelera o desgaste da fonte de luz** e **gera custos desnecessários**. Os professores também perdem tempo de aula ligando e ajustando os projetores.
+
+A solução proposta é um sistema com **ESP32**, **sensor de presença** e **temporizador de 10 minutos**: quando a sala fica vazia, começa uma contagem regressiva e, ao final dela, o projetor é desligado. O controle manual continua disponível.
+
+---
+
+## Funcionalidades
+
+| Funcionalidade | Descrição |
+|----------------|-----------|
+| **Botão físico** | Liga o projetor e inicia o pedido de desligamento |
+| **Emissor infravermelho** | Envia os comandos ao projetor Epson |
+| **Display LCD 20x4** | Mostra o estado do projetor |
+| **Portal WiFi** | Escolha da rede pelo celular |
+| **Telemetria** | Envio de dados a cada 5 s para o AWS IoT Core |
+| **Comandos remotos** | Controle do projetor por MQTT |
+| **API de rotina** | Horários de ligar e desligar, sem ligar em fins de semana e feriados |
+| **Histórico** | Salvamento de eventos no **AWS DynamoDB** |
+
+**Comunicação:** **ESP32** + **MQTT** (porta **8883**, com TLS) + **AWS IoT Core**.
+
+---
+
+## Tecnologias utilizadas
+
+ESP32 · Sensor de movimento · Projetor · Botão · LED · Tela LCD · MQTT · AWS · API · Site HTML · Git · GitHub · Trello · Mirro · Windows · Linux
+
+---
+
+## Hardware
+
+Placa: **ESP32-S3 DevKitC-1 N16R8**
+
+| Componente | Ligação |
+|------------|---------|
+| Emissor infravermelho | GPIO 4 |
+| Botão do projetor | GPIO 5 |
+| LED vermelho | GPIO 6 |
+| LED verde | GPIO 7 |
+| Botão BOOT (portal WiFi) | GPIO 0 |
+| LCD I2C 20x4 | Endereço `0x27`, pinos I2C padrão da placa |
+
+**LED verde:** pisca enquanto o WiFi conecta e acende quando o MQTT conecta.
+
+(docs/hardwareProjeto.png)
+---
 
 ## PlatformIO
 
-```yml
+```ini
 [env:esp32-s3-devkitc1-n16r8]
-  
-  platform = espressif32
-  board = esp32-s3-devkitc1-n16r8
-  framework = arduino
-  board_build.filesystem = littlefs
+platform = espressif32
+board = esp32-s3-devkitc1-n16r8
+framework = arduino
+board_build.filesystem = littlefs   
+monitor_speed = 115200              
 
-  monitor_speed = 115200    ; Define a velocidade da Serial
-
-  lib_deps = professorthiago/EpsonIR @ ^1.0.0
-            professorthiago/ConectividadeESP32 @ ^4.0.0
-            professorthiago/Botao @ ^1.3.0
-            bblanchon/ArduinoJson@7.4.3
-            marcoschwartz/LiquidCrystal_I2C @ ^1.1.4
-            crankyoldgit/IRremoteESP8266 @ ^2.9.0
+lib_deps =
+    professorthiago/EpsonIR @ ^1.0.0
+    professorthiago/ConectividadeESP32 @ ^4.0.0
+    professorthiago/Botao @ ^1.3.0
+    bblanchon/ArduinoJson @ 7.4.3
+    marcoschwartz/LiquidCrystal_I2C @ ^1.1.4
+    crankyoldgit/IRremoteESP8266 @ ^2.9.0
 ```
 
+---
 
 ## AWS
 
-## Inicio Rapido
+A conexão com o **AWS IoT Core** usa autenticação mútua (TLS), com certificados guardados no **LittleFS**.
 
-## Modo de Conexao
+1. No console do AWS IoT Core, crie uma **Thing** para o ESP32.
+2. Gere e baixe o certificado do dispositivo, a chave privada e o **Amazon Root CA 1**.
+3. Crie uma **Politica** que permita conectar, publicar, assinar e receber nos tópicos do projeto, e associe-a ao certificado.
+4. Renomeie os arquivos e coloque-os na pasta `data/certs/`:
 
-```yml
-  conectividade.definirPortalAutomatico(true,NOME_PORTAL,SENHA_PORTAL,QNT_FALHAS_ABRIR_PORTAL);
+```
+projetoAutomacaoDaSala/
+├── platformio.ini
+├── data/
+│   └── certs/
+│       ├── AmazonRootCA1.pem
+│       ├── certificate.pem.crt
+│       └── private.pem.key      ← NUNCA vai para o GitHub
+└── src/
+    └── main.cpp
+```
 
-  conectividade.registrarCallbackPortalSalvo(aoSalvarPortal);
+> ⚠ Adicione `data/certs/` ao `.gitignore`.
 
-  conectividade.registrarCallbackWiFiConectado(aoConectarWiFi);
+---
 
-  conectividade.registrarCallbackWiFiDesconectado(aoDesconectarWiFi);
+## Modo de Conexão
 
-  conectividade.registrarCallbackMQTTConectado(aoConectarMQTT);
+O projeto usa a biblioteca [ConectividadeESP32](https://github.com/professorThiago/ConectividadeESP32) no modo **AWS IoT Core**:
 
-  conectividade.registrarCallbackMQTTDesconectado(aoDesconectarMQTT);
+```cpp
+conectividade.definirPortalAutomatico(true, NOME_PORTAL, SENHA_PORTAL, QNT_FALHAS_ABRIR_PORTAL);
 
-  conectividade.configurarStatus(BASE_TOPICO "/status");
+conectividade.configurarStatus(BASE_TOPICO "/status");
 
-  ConfigAWS configuracaoAWS = {BROKER,PORTA_BROKER,CLIENT_ID,CERT_CA,CERT_DISPOSITIVO,CERT_CHAVE};
-  conectividade.beginAWS(WIFI_SALVO,configuracaoAWS, topicos);
+ConfigAWS configuracaoAWS = {BROKER, PORTA_BROKER, CLIENT_ID, CERT_CA, CERT_DISPOSITIVO, CERT_CHAVE};
+conectividade.beginAWS(WIFI_SALVO, configuracaoAWS, topicos);
+```
 
-  conectividade.registrarCallbackMensagem(aoReceberMensagem);
-  ```
-  A biblioteca copia todos os textos das structs, então você pode passar String.c_str() ou variáveis locais. Só os arrays de tópicos precisam ser globais.
+A biblioteca copia todos os textos das structs, então você pode passar `String.c_str()` ou variáveis locais. Só os arrays de tópicos precisam ser globais.
+
+No `loop()`, chame sempre `conectividade.update()`.
+
+---
+
+## Portal de Configuração WiFi
+
+| Item | Valor |
+|------|-------|
+| Nome da rede | `Portal_DK` |
+| Senha | Sem senha |
+| Endereço | `http://192.168.4.1` |
+| Abertura automática | Após 3 tentativas de conexão sem sucesso |
+| Abertura manual | Segurar o botão **BOOT** por 3 segundos |
+| Tempo sem uso (abertura manual) | 120 segundos |
+
+> ⚠ Por padrao o endereco e esse `http://192.168.4.1`.
+
+---
+
+## Comunicação MQTT
+
+Tópico base: `senai134/donkeyKong/projetor`
+
+| Tópico | Direção | Função |
+|--------|---------|--------|
+| `.../telemetria` | ESP32 → AWS | Dados do dispositivo a cada 5 s |
+| `.../comando` | AWS → ESP32 | Comandos para o projetor |
+| `.../resposta` | ESP32 → AWS | Confirmação do comando (planejado) |
+
+### Exemplo de telemetria
+
+```json
+{
+  "esp_automatizado": "esp-conectado",
+  "dispositivo": "esp32-DK",
+  "seq": 0,
+  "temperatura": 35.4,
+  "rssi": -52,
+  "timestamp": 1796775420
+}
+```
+
+O `timestamp` vale `0` enquanto o relógio não for sincronizado por NTP.
+
+### Exemplo de comando
+
+```json
+{ "command": "POWER" }
+```
+
+| Grupo | Comandos |
+|-------|----------|
+| Energia e imagem | `POWER`, `FREEZE`, `COLOR_MODE`, `ZOOM_IN`, `ZOOM_OUT` |
+| Áudio | `SILENCE_AUDIO`, `VOLUME_UP`, `VOLUME_DOWN` |
+| Navegação | `MENU`, `HOME`, `CONTROL_ENTER`, `CONTROL_ESC`, `CONTROL_UP`, `CONTROL_DOWN`, `CONTROL_LEFT`, `CONTROL_RIGHT`, `DEFAULT` |
+| Fonte de vídeo | `HDMI`, `COMPUTER`, `USB`, `LAN`, `SEARCH` |
+
+---
+
+## API
+
+A API vai definir a **rotina do projetor**: ligar e desligar nos horários corretos e não ligar em finais de semana e feriados.
+
+> 🚧 **Em desenvolvimento.** O código já tem a função de consulta, mas o endereço (`enderecoAPI`) está vazio e a função ainda não é chamada.
+
+### Consulta no ESP32
+
+A função `pedirParaApi()` usa a biblioteca `HTTPClient` para fazer uma requisição **GET**:
+
+```cpp
+const String enderecoAPI = "";   // preencher com o endereço da API
+
+String resposta = pedirParaApi(codigo);   // GET em enderecoAPI + codigo
+```
+
+| Resultado | O que a função faz |
+|-----------|--------------------|
+| HTTP `200` | Devolve o conteúdo da resposta em texto |
+| Outro código | Mostra o erro na Serial e devolve um texto vazio |
+
+### Regras da rotina
+
+| Situação | Comportamento esperado |
+|----------|------------------------|
+| Dia útil, no horário de aula | O projetor pode ser ligado automaticamente |
+| Fim do horário | O projetor é desligado |
+| Final de semana ou feriado | O projetor não liga sozinho |
+| API fora do ar | O controle manual continua funcionando |
+
+### Formato de resposta (proposta)
+
+```json
+{
+  "data": "2026-12-09",
+  "diaUtil": true,
+  "ligar": "07:30",
+  "desligar": "11:30"
+}
+```
+
+Os campos e horários acima são apenas um exemplo e devem ser definidos pela equipe.
+
+### O que falta
+
+- Definir o endereço e o formato da resposta da API.
+- Chamar a consulta no código e ler o JSON com `ArduinoJson`.
+- Criar a função `retornarJson()`, que está declarada, mas ainda não foi escrita.
+- Comparar os horários com o relógio sincronizado por NTP.
+
+---
+
+## Regras de Negócio
+
+| ID | Nome | Descrição |
+|----|------|-----------|
+| RN1 | Regra de fidelidade | O projeto não deve ter seu escopo modificado (como tempo de 10 minutos, tipo de sensor ou lógica de desligamento) sem aprovação formal da equipe. |
+| RN2 | Regra de fidelidade | O sensor não deve ter sua configuração, posição ou comportamento alterado sem registro e validação no projeto. |
+| RN3 | Regra de fidelidade | A equipe não deve improvisar soluções alternativas que fujam da arquitetura definida no projeto. |
+| RN4 | Regra de fidelidade | O documento do projeto deve ser seguido como referência principal para evitar desvios até a conclusão da entrega. |
+
+---
+
+## Requisitos Funcionais
+
+| ID | Descrição |
+|----|-----------|
+| RF1 | O sistema deve permitir que o usuário opere ou ligue o projetor manualmente quando necessário. |
+| RF2 | O sistema deve monitorar a presença de pessoas na sala por meio do sensor de presença. |
+| RF3 | O sistema deve desligar o projetor automaticamente após completar 10 minutos sem presença. |
+| RF4 | O sistema deve iniciar uma contagem regressiva de 10 minutos quando não detectar movimento válido na sala. |
+| RF5 | O sistema deve cancelar a contagem regressiva e manter o projetor ligado caso detecte presença antes do término dos 10 minutos. |
+| RF6 | O sistema deve exibir uma indicação visual ou sonora de alerta nos últimos 30 segundos antes do desligamento automático. |
+| RF7 | O sistema deve permitir que o usuário reinicie ou prorrogue manualmente a contagem regressiva sem precisar desligar e ligar o equipamento. |
+| RF8 | O sistema deve permitir que o usuário ative ou desative o modo de desligamento automático conforme a necessidade da atividade. |
+
+## Requisitos Não Funcionais
+
+| ID | Descrição |
+|----|-----------|
+| RNF1 | O sistema não deve travar o controle manual da sala em caso de falha do sensor. |
+| RNF2 | O sensor não deve reiniciar a contagem regressiva por ruídos elétricos, oscilações de sinal ou leituras falsas. |
+| RNF3 | Os comandos enviados pelo projeto deverão ser executados rapidamente. |
+| RNF4 | O sensor não deve ser ativado por movimentação externa em corredores ou áreas vizinhas. |
+| RNF5 | O sistema deve preservar o estado de configuração em caso de queda de energia, retomando a operação após o restabelecimento. |
+
+---
+
+## Histórias de Usuário
+
+**1. Desligamento automático**
+Como professor, quero que o projetor desligue após 10 minutos sem presença, para evitar desperdício de energia e desgaste.
+- Completados 10 minutos contínuos sem detecção, o sistema envia o comando de desligamento.
+- Se houver movimento durante a contagem, ela é cancelada ou zerada.
+- Antes dos 10 minutos, o desligamento automático não acontece.
+
+**2. Atividades com pouco movimento**
+Como professor, quero ser detectado mesmo parado, lendo ou digitando, para o projetor não desligar no meio da aula.
+- Movimentos leves dentro da sala contam como presença.
+- Movimentação em corredores ou áreas vizinhas não conta.
+
+**3. Controle manual**
+Como professor, quero ligar e operar o projetor manualmente, para não ficar refém da automação.
+- Mesmo após um desligamento automático, o controle manual liga o projetor.
+- Com falha no sensor, o controle manual continua funcionando.
+
+**4. Acesso protegido**
+Como equipe de suporte, quero impedir alterações por pessoas não autorizadas, para evitar falhas e desligamentos indevidos.
+- Tentativas de alterar tempo, sensibilidade ou modo sem permissão são bloqueadas.
+- O estado original do sistema é mantido.
