@@ -21,12 +21,11 @@ void aoDesconectarMQTT();
 void aoReceberMensagem(const char* topico, const String& mensagem);
 void confirmarRecebimentoMensagem(const char* id, bool ok, const String& texto);
 
-void comandosProjetor(const char*);
+void comandosProjetor(const String&);
 String pedirParaApi(String);
-String retornarJson(String);
+void manterConexaoEC2();
 
 void telaInicialDisplay();
-
 
 
 // --------Portal---------
@@ -35,7 +34,7 @@ void telaInicialDisplay();
 const uint8_t QNT_FALHAS_ABRIR_PORTAL = 3; //tentativas de conexao para abrir o portal autimaticamente
 const uint8_t TEMPO_Portal_SEG = 120;
 
-const String enderecoAPI = "";
+const String enderecoAPI = "https://brasilapi.com.br/api/feriados/v1/2026";
 
 // ---------AWS IOT CORE------------
 #define BROKER "a108gd2p77i451-ats.iot.us-east-1.amazonaws.com"
@@ -73,7 +72,7 @@ ConfigTopicos topicos = {TOPICO_PUB,2, TOPICO_SUB,1};
 //* Construtor do projetor
 EpsonIR projetor(IR_TX_PIN);
 
-const char* comando = "";
+String comando = "";
 
 //------------- BOTAO ----------------
 Botao PINO_BUTTON(5);
@@ -87,6 +86,13 @@ const int PINO_LED_VERMELHO = 6;
 const int PINO_LED_VERDE = 7;
 const uint8_t TEMPO_BOTAO_ABRIR_PORTAL_MS = 3000;  //quando o botao for apertado por 3s abre o portal
 
+// ----------EC2--------------
+const char* ec2_ip = "54.88.60.235";
+const int ec2_porta = 1883;
+
+WiFiClient wifiEC2;
+PubSubClient clientEC2(wifiEC2);
+
 void setup() {
   Serial.begin(115200);
   projetor.begin();
@@ -96,12 +102,14 @@ void setup() {
   pinMode(PINO_LED_VERMELHO, OUTPUT);
   pinMode(PINO_LED_VERDE, OUTPUT);
   inicioConexao();
+  clientEC2.setServer(ec2_ip, ec2_porta);
   telaInicialDisplay();
 }
 
 void loop() {
   conectividade.update();
   PINO_BUTTON.atualizar();
+  manterConexaoEC2();
   if(PINO_BUTTON.pressionou()) verificarBotao();
   verificarBotaoBoot();
   static uint32_t ultimoEnvio_ms = 0;
@@ -109,7 +117,6 @@ void loop() {
     ultimoEnvio_ms = millis();
     enviarTelemetria();
   }
-
 }
 
 void inicioConexao() {
@@ -129,11 +136,11 @@ void inicioConexao() {
   
   conectividade.configurarStatus(BASE_TOPICO "/status");
   
+  conectividade.registrarCallbackMensagem(aoReceberMensagem);
   
   ConfigAWS configuracaoAWS = {BROKER,PORTA_BROKER,CLIENT_ID,CERT_CA,CERT_DISPOSITIVO,CERT_CHAVE};
   conectividade.beginAWS(WIFI_SALVO,configuracaoAWS, topicos);
   
-  conectividade.registrarCallbackMensagem(aoReceberMensagem);
 
   uint32_t ultimoPisca = 0;
   while(!WiFi.isConnected()){
@@ -187,13 +194,22 @@ void enviarTelemetria(){
   serializeJson(doc,json);
 
   bool enviou = conectividade.publicar(0,json); //* publica no topico do indice 0
+
+  if(clientEC2.connected()){
+    clientEC2.publish(TOPICO_PUB[0], json.c_str());
+  }
+
   Serial.printf("Telemetria %s: %s\n",enviou ? "Enviado" : "Na fila", json.c_str());
 }
 
 void aoReceberMensagem(const char* topico, const String& mensagem){
   Serial.printf("Recebido em %s: %s\n\r", topico,mensagem.c_str());
 
-  for(int i = 0 ; i > 2; i++){
+  if(clientEC2.connected()){
+    clientEC2.publish(topico, mensagem.c_str());
+  }
+
+  for(int i = 0 ; i < 2; i++){
     digitalWrite(PINO_LED_VERMELHO,HIGH);
     delay(500);
     digitalWrite(PINO_LED_VERMELHO,LOW);
@@ -214,10 +230,18 @@ void aoReceberMensagem(const char* topico, const String& mensagem){
  
   }
 
-  if(doc["command"].is<const char*>())
-  {
-     comando = doc["command"].as<const char*>();
-     Serial.printf("Comando: %s", comando);
+  if (erroJson) {
+    Serial.printf("Erro no JSON: %s\n\r", erroJson.c_str());
+    return;
+  }
+
+  if (doc["command"].is<const char*>()) {
+    comando = doc["command"].as<String>(); // Copia o texto de forma segura para a String global
+    Serial.printf("Comando recebido: %s\n\r", comando.c_str());
+    
+    comandosProjetor(comando); // Executa o comando IR imediatamente ao receber
+  } else {
+    Serial.println("Chave 'command' nao encontrada no JSON.");
   }
 }
 
@@ -230,7 +254,25 @@ time_t tempoAgora_posix(){
 
 }
 
-void comandosProjetor(const char* comando){
+void manterConexaoEC2(){
+  if(!WiFi.isConnected()) return;
+
+  if(!clientEC2.connected()){
+    static uint32_t ultimaTentativaEC2 = 0;
+    if(millis() - ultimaTentativaEC2 >= 5000) { //Tenta a cada 5s
+	ultimaTentativaEC2 = millis();
+	String idEC2 = String (CLIENT_ID) + "-websocket";
+	if(clientEC2.connect(idEC2.c_str())) {
+	  Serial.println("Conectado Mosquitto + EC2");
+	  clientEC2.publish(BASE_TOPICO "/status", "online");
+	}
+    }
+  } else {
+     clientEC2.loop();
+  }
+}
+
+void comandosProjetor(const String& comando){
   if(comando == "POWER"){
     
     projetor.send(EPSON_CMD_POWER);
@@ -346,7 +388,7 @@ void verificarBotao(){
     
     if(flagLigado == false)
     {
-      comandosProjetor("POWER");
+      comandosProjetor(comando);
       flagLigado = true;
       lcd.clear();
       lcd.setCursor(0,0);
@@ -362,7 +404,7 @@ void verificarBotao(){
   }else
   if(flagLigado == true)
   {
-    comandosProjetor("POWER");
+    comandosProjetor(comando);
     flagDesligando = true;
     lcd.clear();
     lcd.setCursor(0,0);
@@ -376,7 +418,7 @@ void verificarBotao(){
   }else
   if(flagLigado == true && flagDesligando == true)
   {
-    comandosProjetor("POWER");
+    comandosProjetor(comando);
     flagDesligando = false;
     flagLigado = false;
     telaInicialDisplay();
