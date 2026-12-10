@@ -45,6 +45,7 @@ A solução proposta é um sistema com **ESP32**, **sensor de presença** e **te
 | **Botão físico** | Liga o projetor e inicia o pedido de desligamento |
 | **Emissor infravermelho** | Envia os comandos ao projetor Epson |
 | **Display LCD 20x4** | Mostra o estado do projetor |
+| **Sensor de Presença** | Detecta movimento em um ambiente e aciona automaticamente |
 | **Portal WiFi** | Escolha da rede pelo celular |
 | **Telemetria** | Envio de dados a cada 5 s para o AWS IoT Core |
 | **Comandos remotos** | Controle do projetor por MQTT |
@@ -69,6 +70,7 @@ Placa: **ESP32-S3 DevKitC-1 N16R8**
 
 | Componente | Ligação |
 |------------|---------|
+| Sensor De Presença | GPIO 3 |
 | Emissor infravermelho | GPIO 4 |
 | Botão do projetor | GPIO 5 |
 | LED vermelho | GPIO 6 |
@@ -315,47 +317,38 @@ Como equipe de suporte, quero impedir alterações por pessoas não autorizadas,
 
 ## Próximos Passos
 
-Checklist do andamento do projeto. Para marcar uma tarefa como feita, troque `[ ]` por `[x]`.
-
-### ✅ Já feito
+Checklist do andamento do projeto de automacao do projetor.
 
 **Documentação e planejamento**
-- [x] Documento de projeto (requisitos, regras de negócio e histórias de usuário)
-- [x] Protótipo no TinkerCad
-- [x] README do projeto
+- [✅] Documento de projeto (requisitos, regras de negócio e histórias de usuário)
+- [✅] Protótipo no TinkerCad
+- [✅] README do projeto
 
 **Conectividade**
-- [x] Conexão WiFi não bloqueante com reconexão automática
-- [x] Portal de configuração WiFi (`Portal_DK`), com abertura automática e pelo botão BOOT
-- [x] Conexão com o AWS IoT Core (MQTT 8883 com TLS e certificados no LittleFS)
-- [x] Status `online` / `offline` com Last Will
-- [x] Sincronização do relógio por NTP
-- [x] Envio de telemetria a cada 5 segundos
-- [x] Recebimento e leitura do JSON de comando no tópico `comando`
+- [✅] Conexão WiFi não bloqueante com reconexão automática
+- [✅] Portal de configuração WiFi (`Portal_DK`), com abertura automática e pelo botão BOOT
+- [✅] Conexão com o AWS IoT Core (MQTT 8883 com TLS e certificados no LittleFS)
+- [✅] Status `online` / `offline` com Last Will
+- [✅] Sincronização do relógio por NTP
+- [✅] Envio de telemetria a cada 5 segundos
+- [✅] Recebimento e leitura do JSON de comando no tópico `comando`
 
 **Hardware**
-- [x] Emissor infravermelho configurado, com os comandos do projetor Epson mapeados
-- [x] Botão físico lendo o toque e enviando `POWER`
-- [x] Display LCD com a tela inicial do estado do projetor
-- [x] LED verde indicando WiFi e MQTT
+- [✅] Emissor infravermelho configurado, com os comandos do projetor Epson mapeados
+- [✅] Sensor de preseça pronto para ser acionado automaticamente
+- [✅] Botão físico lendo o toque e enviando `POWER`
+- [✅] Display LCD com a tela inicial do estado do projetor
+- [✅] LED verde indicando WiFi e MQTT
 
-### 🔧 Correções no código atual
-
-- [🚧] Acionar o projetor com o comando recebido por MQTT (chamar `comandosProjetor()` em `aoReceberMensagem`)
-- [🚧 ] Comparar os comandos com `strcmp()` em vez de `==`
-- [🚧 ] Corrigir o tempo do botão BOOT (trocar `uint8_t` por `uint16_t`)
-- [🚧 ] Corrigir a sequência do botão: ligar, pedir confirmação e confirmar o desligamento
-- [🚧 ] Corrigir o pisca do LED vermelho ao receber comando (`i > 2` por `i < 2`)
-- [🚧 ] Liberar o controle manual mesmo sem WiFi (RNF1)
-- [🚧 ] Publicar a confirmação do comando no tópico `resposta`
-- [🚧 ] Trocar a temperatura simulada por uma leitura real, ou remover o campo
-
-### 🚀 A fazer
-
-**Sensor de presença**
-- [ ] Escolher e instalar o sensor no teto da sala (RF2)
-- [ ] Filtrar ruídos e leituras falsas (RNF2)
-- [ ] Ignorar movimentação em corredores e áreas vizinhas (RNF4)
+**Comandos para fazer**
+- [ 🚧 ] Acionar o projetor com o comando recebido por MQTT (chamar `comandosProjetor()` em `aoReceberMensagem`)
+- [ 🚧 ] Comparar os comandos com `strcmp()` em vez de `==`
+- [ 🚧 ] Corrigir o tempo do botão BOOT (trocar `uint8_t` por `uint16_t`)
+- [ 🚧 ] Corrigir a sequência do botão: ligar, pedir confirmação e confirmar o desligamento
+- [ 🚧 ] Corrigir o pisca do LED vermelho ao receber comando (`i > 2` por `i < 2`)
+- [ 🚧 ] Liberar o controle manual mesmo sem WiFi (RNF1)
+- [ 🚧 ] Publicar a confirmação do comando no tópico `resposta`
+- [ 🚧 ] Trocar a temperatura simulada por uma leitura real, ou remover o campo
 
 **Desligamento automático**
 - [ ] Criar a contagem regressiva de 10 minutos sem presença (RF3 e RF4)
@@ -381,3 +374,8 @@ Checklist do andamento do projeto. Para marcar uma tarefa como feita, troque `[ 
 - [ ] Testar o sistema completo na sala
 - [ ] Adicionar ao README as imagens do circuito, do LCD e do portal
 - [ ] Revisar o documento do projeto (RN4)
+
+```Legenda```:
+✅ Comando feito e aprovado por todos do grupo.
+🚧 Comando ainda em andamento para ser feito.
+[ ] Comando nao feito por enquanto.
