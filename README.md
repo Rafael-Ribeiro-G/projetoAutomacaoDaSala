@@ -29,6 +29,7 @@ Autores:
 - [Requisitos Funcionais](#requisitos-funcionais)
 - [Requisitos Não Funcionais](#requisitos-não-funcionais)
 - [Histórias de Usuário](#histórias-de-usuário)
+- [Status do Projeto](#status-do-projeto)
 ---
 
 ## Objetivo
@@ -350,67 +351,20 @@ Como equipe de suporte, quero impedir alterações por pessoas não autorizadas,
 - O estado original do sistema é mantido.
 ---
 
-## Próximos Passos
+## Status do Projeto
 
-Checklist do andamento do projeto de automacao do projetor.
+✅ **Projeto finalizado.**
 
-**Documentação e planejamento**
-- [✅] Documento de projeto (requisitos, regras de negócio e histórias de usuário)
-- [✅] Protótipo no TinkerCad
-- [✅] README do projeto
+### Entregas
 
-**Conectividade**
-- [✅] Conexão WiFi não bloqueante com reconexão automática
-- [✅] Portal de configuração WiFi (`Portal_DK`), com abertura automática e pelo botão BOOT
-- [✅] Conexão com o AWS IoT Core (MQTT 8883 com TLS e certificados no LittleFS)
-- [✅] Status `online` / `offline` com Last Will
-- [✅] Sincronização do relógio por NTP
-- [✅] Envio de telemetria a cada 5 segundos
-- [✅] Recebimento e leitura do JSON de comando no tópico `comando`
-
-**Hardware**
-- [✅] Emissor infravermelho configurado, com os comandos do projetor Epson mapeados
-- [✅] Sensor de preseça pronto para ser acionado automaticamente
-- [✅] Botão físico lendo o toque e enviando `POWER`
-- [✅] Display LCD com a tela inicial do estado do projetor
-- [✅] LED verde indicando WiFi e MQTT
-
-**Comandos para fazer**
-- [ 🚧 ] Acionar o projetor com o comando recebido por MQTT (chamar `comandosProjetor()` em `aoReceberMensagem`)
-- [ 🚧 ] Comparar os comandos com `strcmp()` em vez de `==`
-- [ 🚧 ] Corrigir o tempo do botão BOOT (trocar `uint8_t` por `uint16_t`)
-- [ 🚧 ] Corrigir a sequência do botão: ligar, pedir confirmação e confirmar o desligamento
-- [ 🚧 ] Corrigir o pisca do LED vermelho ao receber comando (`i > 2` por `i < 2`)
-- [ 🚧 ] Liberar o controle manual mesmo sem WiFi (RNF1)
-- [ 🚧 ] Publicar a confirmação do comando no tópico `resposta`
-- [ 🚧 ] Trocar a temperatura simulada por uma leitura real, ou remover o campo
-
-**Desligamento automático**
-- [ ] Criar a contagem regressiva de 10 minutos sem presença (RF3 e RF4)
-- [ ] Cancelar a contagem quando houver presença (RF5)
-- [ ] Alertar visual ou sonoramente nos últimos 30 segundos (RF6)
-- [ ] Permitir reiniciar ou prorrogar a contagem manualmente (RF7)
-- [ ] Permitir ativar ou desativar o desligamento automático (RF8)
-- [ ] Mostrar a contagem regressiva no display LCD
-
-**API e nuvem**
-- [ ] Definir o endereço e o formato de resposta da API
-- [ ] Consultar a API no ESP32 e ler o JSON de horários
-- [ ] Não ligar o projetor em fins de semana e feriados
-- [ ] Criar a regra no AWS IoT Core para salvar eventos no DynamoDB
-- [ ] Guardar o histórico de ligar, desligar e presença
-
-**Segurança e estabilidade**
-- [ ] Colocar senha no portal WiFi e proteger as configurações (história de usuário 4)
-- [ ] Preservar as configurações após queda de energia (RNF5)
-- [ ] Garantir que os comandos sejam executados rapidamente (RNF3)
-
-**Entrega**
-- [ ] Testar o sistema completo na sala
-- [ ] Adicionar ao README as imagens do circuito, do LCD e do portal
-- [ ] Revisar o documento do projeto (RN4)
-
-```Legenda```:
-✅ Comando feito e aprovado por todos do grupo.
-🚧 Comando ainda em andamento para ser feito.
-[ ] Comando nao feito por enquanto.
+| Área | O que foi entregue |
+|------|--------------------|
+| **Documentação** | Requisitos, regras de negócio, histórias de usuário, protótipo no TinkerCad e README |
+| **Conectividade** | WiFi com reconexão automática, portal `Portal_DK`, AWS IoT Core com TLS e sincronização por NTP |
+| **Hardware** | ESP32, Protoboard, Emissor infravermelho, Sensor de presença, Botão físico, LEDs e LCD 20x4 |
+| **Controle** | Comandos locais e remotos, com confirmação no tópico `resposta` |
+| **Automação** | Rotina por horário, bloqueio em feriados e fins de semana e desligamento após 10 minutos sem presença |
+| **Interface** | Contagem regressiva no LCD, alerta nos últimos 30 segundos, prorrogação e ativação do modo automático |
+| **Nuvem** | Telemetria e histórico de eventos no DynamoDB |
+| **Segurança** | TLS com autenticação mútua no AWS IoT Core e certificados fora do repositório | |
+| **Validação** | Sistema completo testado em sala |
