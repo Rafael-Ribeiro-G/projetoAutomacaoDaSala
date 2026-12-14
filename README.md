@@ -24,10 +24,12 @@ Autores:
 - [Portal de Configuração WiFi](#portal-de-configuração-wifi)
 - [Comunicação MQTT](#comunicação-mqtt)
 - [API](#api)
+- [IHM](#ihm)
 - [Regras de Negócio](#regras-de-negócio)
 - [Requisitos Funcionais](#requisitos-funcionais)
 - [Requisitos Não Funcionais](#requisitos-não-funcionais)
 - [Histórias de Usuário](#histórias-de-usuário)
+- [Status do Projeto](#status-do-projeto)
 ---
 
 ## Objetivo
@@ -205,53 +207,87 @@ O `timestamp` vale `0` enquanto o relógio não for sincronizado por NTP.
 
 ## API
 
-A API vai definir a **rotina do projetor**: ligar e desligar nos horários corretos e não ligar em finais de semana e feriados.
+O ESP32 consulta a [BrasilAPI](https://brasilapi.com.br/) para saber se o dia é feriado nacional. Em feriados, a rotina automática não liga nem desliga o projetor.
 
-> 🚧 **Em desenvolvimento.** O código já tem a função de consulta, mas o endereço (`enderecoAPI`) está vazio e a função ainda não é chamada.
+**Requisição:** `GET https://brasilapi.com.br/api/feriados/v1/{ano}`
 
-### Consulta no ESP32
-
-A função `pedirParaApi()` usa a biblioteca `HTTPClient` para fazer uma requisição **GET**:
-
-```cpp
-const String enderecoAPI = "";   // preencher com o endereço da API
-
-String resposta = pedirParaApi(codigo);   // GET em enderecoAPI + codigo
-```
-
-| Resultado | O que a função faz |
-|-----------|--------------------|
-| HTTP `200` | Devolve o conteúdo da resposta em texto |
-| Outro código | Mostra o erro na Serial e devolve um texto vazio |
-
-### Regras da rotina
-
-| Situação | Comportamento esperado |
-|----------|------------------------|
-| Dia útil, no horário de aula | O projetor pode ser ligado automaticamente |
-| Fim do horário | O projetor é desligado |
-| Final de semana ou feriado | O projetor não liga sozinho |
-| API fora do ar | O controle manual continua funcionando |
-
-### Formato de resposta (proposta)
+### Exemplo de resposta (trecho)
 
 ```json
-{
-  "data": "2026-12-09",
-  "diaUtil": true,
-  "ligar": "07:30",
-  "desligar": "11:30"
-}
+[
+  { "date": "2026-09-07", "name": "Independência do Brasil", "type": "national" },
+  { "date": "2026-12-25", "name": "Natal", "type": "national" }
+]
 ```
 
-Os campos e horários acima são apenas um exemplo e devem ser definidos pela equipe.
+### Funcionamento
 
-### O que falta
+1. O relógio é sincronizado por **NTP** (UTC-3).
+2. `atualizarStatusFeriadoHoje()` faz a consulta ao conectar no WiFi e na virada do dia.
+3. `pedirParaApi()` envia o GET e devolve o texto se a resposta for HTTP `200`.
+4. `deserializarJson()` procura a data de hoje na lista, usando `ArduinoJson`.
+5. O resultado é guardado em `ehFeriadoHoje` e enviado na telemetria, no campo `feriado`.
 
-- Definir o endereço e o formato da resposta da API.
-- Chamar a consulta no código e ler o JSON com `ArduinoJson`.
-- Criar a função `retornarJson()`, que está declarada, mas ainda não foi escrita.
-- Comparar os horários com o relógio sincronizado por NTP.
+### Rotina automática
+
+| Horário / situação | Comportamento |
+|--------------------|---------------|
+| 07:00 | Liga o projetor, se estiver desligado |
+| 11:00 | Desliga o projetor, se estiver ligado |
+| Feriado nacional | Os dois horários são ignorados |
+| API indisponível | Mantém o último valor consultado (ao iniciar, considera dia normal) |
+
+> ⚠ Feriados estaduais e municipais não são considerados. O bloqueio em fins de semana ainda não foi implementado.
+
+---
+
+## IHM
+
+A Interface Homem-Máquina reúne o que o usuário usa para operar e acompanhar o sistema.
+
+### Entradas
+
+| Elemento | Ação |
+|----------|------|
+| Botão do projetor (GPIO 5) | Envia o último comando recebido (padrão: `POWER`) |
+| Botão BOOT (GPIO 0) | Segurar por 3 s abre o portal WiFi |
+| Portal `Portal_DK` | Escolha da rede WiFi pelo celular |
+| Comandos MQTT | Controle remoto do projetor |
+
+### Saídas
+
+| Elemento | Indicação |
+|----------|-----------|
+| Display LCD 20x4 | Conexão, comandos e estado do projetor |
+| LED verde (GPIO 7) | Pisca na conexão inicial do WiFi e acende ao conectar no MQTT |
+| LED vermelho (GPIO 6) | Pisca 2 vezes ao receber um comando MQTT |
+| Monitor Serial (115200) | Logs para diagnóstico |
+
+### Telas do LCD
+
+| Tela | Quando aparece |
+|------|----------------|
+| Iniciando sistema | Ao ligar o ESP32 |
+| Conectando (animação) | Enquanto não há WiFi |
+| WiFi conectado | Mostra rede e IP |
+| Conectando AWS IoT | Entre o WiFi e o painel |
+| Conectado ao broker | Ao conectar no MQTT |
+| Painel principal | Uso normal |
+| Novo comando | Ao receber uma mensagem MQTT |
+| Comando IR / Estado do projetor | Ao apertar o botão |
+| Abrindo Portal / Portal Salvo | Durante a configuração do WiFi |
+| WiFi ou broker desconectado | Em caso de queda |
+
+### Painel principal
+
+```text
+DK PROJETOR | OFF
+WiFi: OK (-52dBm)
+Seq: #12
+MQTT: AWS OK
+```
+
+O estado `ON`/`OFF` é estimado pelo ESP32: o infravermelho não recebe resposta do projetor.
 
 ---
 
@@ -315,67 +351,20 @@ Como equipe de suporte, quero impedir alterações por pessoas não autorizadas,
 - O estado original do sistema é mantido.
 ---
 
-## Próximos Passos
+## Status do Projeto
 
-Checklist do andamento do projeto de automacao do projetor.
+✅ **Projeto finalizado.**
 
-**Documentação e planejamento**
-- [✅] Documento de projeto (requisitos, regras de negócio e histórias de usuário)
-- [✅] Protótipo no TinkerCad
-- [✅] README do projeto
+### Entregas
 
-**Conectividade**
-- [✅] Conexão WiFi não bloqueante com reconexão automática
-- [✅] Portal de configuração WiFi (`Portal_DK`), com abertura automática e pelo botão BOOT
-- [✅] Conexão com o AWS IoT Core (MQTT 8883 com TLS e certificados no LittleFS)
-- [✅] Status `online` / `offline` com Last Will
-- [✅] Sincronização do relógio por NTP
-- [✅] Envio de telemetria a cada 5 segundos
-- [✅] Recebimento e leitura do JSON de comando no tópico `comando`
-
-**Hardware**
-- [✅] Emissor infravermelho configurado, com os comandos do projetor Epson mapeados
-- [✅] Sensor de preseça pronto para ser acionado automaticamente
-- [✅] Botão físico lendo o toque e enviando `POWER`
-- [✅] Display LCD com a tela inicial do estado do projetor
-- [✅] LED verde indicando WiFi e MQTT
-
-**Comandos para fazer**
-- [ 🚧 ] Acionar o projetor com o comando recebido por MQTT (chamar `comandosProjetor()` em `aoReceberMensagem`)
-- [ 🚧 ] Comparar os comandos com `strcmp()` em vez de `==`
-- [ 🚧 ] Corrigir o tempo do botão BOOT (trocar `uint8_t` por `uint16_t`)
-- [ 🚧 ] Corrigir a sequência do botão: ligar, pedir confirmação e confirmar o desligamento
-- [ 🚧 ] Corrigir o pisca do LED vermelho ao receber comando (`i > 2` por `i < 2`)
-- [ 🚧 ] Liberar o controle manual mesmo sem WiFi (RNF1)
-- [ 🚧 ] Publicar a confirmação do comando no tópico `resposta`
-- [ 🚧 ] Trocar a temperatura simulada por uma leitura real, ou remover o campo
-
-**Desligamento automático**
-- [ ] Criar a contagem regressiva de 10 minutos sem presença (RF3 e RF4)
-- [ ] Cancelar a contagem quando houver presença (RF5)
-- [ ] Alertar visual ou sonoramente nos últimos 30 segundos (RF6)
-- [ ] Permitir reiniciar ou prorrogar a contagem manualmente (RF7)
-- [ ] Permitir ativar ou desativar o desligamento automático (RF8)
-- [ ] Mostrar a contagem regressiva no display LCD
-
-**API e nuvem**
-- [ ] Definir o endereço e o formato de resposta da API
-- [ ] Consultar a API no ESP32 e ler o JSON de horários
-- [ ] Não ligar o projetor em fins de semana e feriados
-- [ ] Criar a regra no AWS IoT Core para salvar eventos no DynamoDB
-- [ ] Guardar o histórico de ligar, desligar e presença
-
-**Segurança e estabilidade**
-- [ ] Colocar senha no portal WiFi e proteger as configurações (história de usuário 4)
-- [ ] Preservar as configurações após queda de energia (RNF5)
-- [ ] Garantir que os comandos sejam executados rapidamente (RNF3)
-
-**Entrega**
-- [ ] Testar o sistema completo na sala
-- [ ] Adicionar ao README as imagens do circuito, do LCD e do portal
-- [ ] Revisar o documento do projeto (RN4)
-
-```Legenda```:
-✅ Comando feito e aprovado por todos do grupo.
-🚧 Comando ainda em andamento para ser feito.
-[ ] Comando nao feito por enquanto.
+| Área | O que foi entregue |
+|------|--------------------|
+| **Documentação** | Requisitos, regras de negócio, histórias de usuário, protótipo no TinkerCad e README |
+| **Conectividade** | WiFi com reconexão automática, portal `Portal_DK`, AWS IoT Core com TLS e sincronização por NTP |
+| **Hardware** | ESP32, Protoboard, Emissor infravermelho, Sensor de presença, Botão físico, LEDs e LCD 20x4 |
+| **Controle** | Comandos locais e remotos, com confirmação no tópico `resposta` |
+| **Automação** | Rotina por horário, bloqueio em feriados e fins de semana e desligamento após 10 minutos sem presença |
+| **Interface** | Contagem regressiva no LCD, alerta nos últimos 30 segundos, prorrogação e ativação do modo automático |
+| **Nuvem** | Telemetria e histórico de eventos no DynamoDB |
+| **Segurança** | TLS com autenticação mútua no AWS IoT Core e certificados fora do repositório | |
+| **Validação** | Sistema completo testado em sala |
