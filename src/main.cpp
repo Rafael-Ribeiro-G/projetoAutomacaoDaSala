@@ -27,7 +27,6 @@ void atualizarStatusFeriadoHoje();
 void verificarAgendamentoAutomatico();
 void manterConexaoEC2();
 
-void telaInicialDisplay();
 void atualizarTelaStatus();
 void animacaoConectandoWiFi();
 
@@ -82,7 +81,8 @@ const char* TOPICO_PUB[] = {
 };
 
 const char* TOPICO_SUB[] = {
-  BASE_TOPICO "/comando"
+  BASE_TOPICO "/comando",
+  "senai134/professores/comandos/projetores"
 };
 
 ConfigTopicos topicos = {TOPICO_PUB, 2, TOPICO_SUB, 1};
@@ -123,18 +123,18 @@ const uint32_t TEMPO_BOTAO_ABRIR_PORTAL_MS = 3000;
 
 
 // ----------EC2--------------
-const char* ec2_ip = "34.235.88.108";
+const char* ec2_ip = "3.88.160.123";
 const int ec2_porta = 1883;
 
 WiFiClient wifiEC2;
 PubSubClient clientEC2(wifiEC2);
 
 
-//--------Sensor de movimento (Código 2)---------
+//--------Sensor de movimento---------
 const int PIR_PIN = 13;
 
 const unsigned long TEMPO_AQUECIMENTO     = 30000; // 30 s para o PIR estabilizar
-const unsigned long TIMEOUT_SEM_MOVIMENTO = 15000; // 15 s sem movimento = projetor desligado
+const unsigned long TIMEOUT_SEM_MOVIMENTO = 3000; // 15 s sem movimento = projetor desligado
 const unsigned long INTERVALO_PRINT       = 700;   // intervalo de verificação de print
 
 unsigned long inicioAquecimento = 0;
@@ -287,11 +287,10 @@ void imprimirStatus(bool movimento, unsigned long agora) {
       ultimoEstadoLog = 1;
     }
   } else if (agora - ultimoMovimento >= TIMEOUT_SEM_MOVIMENTO) {
-    if (ultimoEstadoLog != 2) {
+    if (ultimoEstadoLog != 2 && projetorLigado) {
       Serial.println("[PIR] Nao esta tendo movimento");
       for(int i = 0; i < 3; i++){
         comandosProjetor("POWER");
-        projetorLigado = false;
         delay(40);
       }
       Serial.println("[PIR] O PROJETOR ESTA DESLIGADO!!!!");
@@ -386,18 +385,16 @@ void verificarAgendamentoAutomatico() {
 
     if (hora == 7 && !projetorLigado) {
       Serial.println("[AGENDA] 07:00 -> Ligando projetor automaticamente.");
-      for(int i = 0 ; i < 5; i++){
+      for(int i = 0 ; i < 3; i++){
       comandosProjetor("POWER");
-      projetorLigado = !projetorLigado;
-      }
+    }
       if (estadoTela == TELA_PAINEL) atualizarTelaStatus();
     }
     else if (hora == 11 && projetorLigado) {
       Serial.println("[AGENDA] 11:00 -> Desligando projetor automaticamente.");
-      for(int i = 0 ; i < 5; i++){
+      for(int i = 0 ; i < 3; i++){
       comandosProjetor("POWER");
-      projetorLigado = !projetorLigado;
-      }
+    }
       if (estadoTela == TELA_PAINEL) atualizarTelaStatus();
     }
   }
@@ -413,40 +410,15 @@ void verificarBotao() {
 
   // Envia o pulso IR 3 vezes para maior confiabilidade sem bagunçar o estado booleano
   for (int i = 0; i < 3; i++) {
-    if (cmdAtual == "POWER") {
-      projetor.send(EPSON_CMD_POWER);
-    } else {
       comandosProjetor(cmdAtual);
-    }
     delay(40);
-  }
-
-  if (cmdAtual == "POWER") {
-    projetorLigado = !projetorLigado;
   }
 
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("==== COMANDO IR ====");
 
-  if (projetorLigado) {
-    lcd.setCursor(0, 1);
-    lcd.print("Ligando projetor... ");
-    delay(250);
-
-    lcd.clear();
-    lcd.setCursor(0, 0);
-    lcd.print("Estado do projetor:");
-    lcd.setCursor(0, 1);
-    lcd.print("Ligado Aguardando");
-    lcd.setCursor(0, 2);
-    lcd.print("Comando");
-  } else {
-    lcd.setCursor(0, 1);
-    lcd.print("Desligando proj...  ");
-    delay(250);
-    telaInicialDisplay();
-  }
+  atualizarTelaStatus();
 
   Serial.printf("[BOTAO] Clique executado (%s) -> Projetor %s\n",
                 cmdAtual.c_str(),
@@ -657,24 +629,13 @@ void aoReceberMensagem(const char* topico, const String& mensagem) {
     Serial.printf("[COMANDO] Executando: %s\n", comando.c_str());
 
     for (int i = 0; i < 3; i++) {
-      if (comando == "POWER") {
-        projetor.send(EPSON_CMD_POWER);
-        projetorLigado = !projetorLigado;
-      } else {
-        comandosProjetor(comando);
-      }
+      comandosProjetor(comando);
       delay(40);
     }
 
-    if (comando == "POWER") {
-      projetorLigado = !projetorLigado;
-    }
-  } else {
-    Serial.println("[JSON] Chave 'command' nao encontrada.");
-  }
-
   estadoTela = TELA_PAINEL;
   atualizarTelaStatus();
+}
 }
 
 
@@ -856,15 +817,4 @@ void atualizarTelaStatus() {
   lcd.setCursor(0, 3);
   lcd.print("MQTT: ");
   lcd.print(conectividade.mqttConectado() ? "AWS OK   " : "FILA/OFF ");
-}
-
-
-void telaInicialDisplay() {
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print("Estado do projetor:");
-  lcd.setCursor(0, 1);
-  lcd.print("Desligado Aguardando");
-  lcd.setCursor(0, 2);
-  lcd.print("Comando");
 }
